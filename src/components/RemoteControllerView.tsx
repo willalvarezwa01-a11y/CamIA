@@ -5,6 +5,7 @@ import {
   FlipHorizontal,
   Grid3X3,
   Link2,
+  Loader2,
   Sparkles,
   Timer,
   Unlink,
@@ -46,7 +47,7 @@ interface RemoteControllerViewProps {
   onSelectPhoto: (photo: CapturedPhoto) => void;
   isBundledApk?: boolean;
   serverUrl?: string | null;
-  needsServerUrl?: boolean;
+  p2pConnecting?: boolean;
   onSaveServerUrl?: (raw: string) => string | null;
 }
 
@@ -88,7 +89,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
   onSelectPhoto,
   isBundledApk,
   serverUrl,
-  needsServerUrl,
+  p2pConnecting,
   onSaveServerUrl,
 }) => {
   const [codeInput, setCodeInput] = useState('');
@@ -196,32 +197,34 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
 
             <button
               type="submit"
-              disabled={!normalizeRoomCode(codeInput) || Boolean(needsServerUrl)}
+              disabled={!normalizeRoomCode(codeInput) || Boolean(p2pConnecting)}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Link2 className="h-4 w-4" aria-hidden="true" />
-              <span>Conectar a la cámara</span>
+              {p2pConnecting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{p2pConnecting ? 'Conectando P2P…' : 'Conectar a la cámara'}</span>
             </button>
 
             <p className="text-center text-[11px] text-zinc-400">
-              {needsServerUrl
-                ? 'Esta APK funciona sin internet para cámara y galería. Configura un servidor HTTPS público para usar Control Remoto.'
-                : wsConnected
-                  ? 'También podrás disparar con los botones de volumen del teléfono.'
-                  : 'Conectando con el servidor de sincronización…'}
+              {wsConnected
+                ? 'Conectado. También podrás disparar con los botones de volumen del teléfono.'
+                : 'Conexión directa P2P automática (sin servidor). Ingresa los 6 dígitos de tu otro teléfono.'}
             </p>
           </form>
 
-          {isBundledApk && onSaveServerUrl && (needsServerUrl || showServerEditor) ? (
+          {isBundledApk && onSaveServerUrl && showServerEditor ? (
             <form
               onSubmit={handleSaveServer}
-              className="mt-5 space-y-2.5 rounded-xl border border-white/10 bg-black/40 p-3.5"
+              className="mt-4 space-y-2.5 rounded-xl border border-white/10 bg-black/40 p-3.5"
             >
               <label
                 htmlFor="remote-server-url-input"
                 className="block text-xs font-medium text-zinc-200"
               >
-                URL del servidor público HTTPS
+                Servidor propio HTTPS (opcional)
               </label>
               <input
                 id="remote-server-url-input"
@@ -244,21 +247,18 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
                   type="submit"
                   className="min-h-[38px] flex-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
                 >
-                  Guardar y conectar
+                  Guardar
                 </button>
-                {!needsServerUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setShowServerEditor(false)}
-                    className="min-h-[38px] rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
-                  >
-                    Cancelar
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowServerEditor(false)}
+                  className="min-h-[38px] rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+                >
+                  Cancelar
+                </button>
               </div>
               <p className="text-[10px] leading-relaxed text-zinc-500">
-                Nota: las ligas privadas <span className="font-mono-tech">ais-pre-...</span> requieren
-                sesión y no sirven dentro del APK.
+                Déjalo vacío para usar el modo directo P2P sin servidor.
               </p>
             </form>
           ) : (
@@ -271,9 +271,9 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
                     setServerDraft(serverUrl ?? '');
                     setShowServerEditor(true);
                   }}
-                  className="text-[11px] text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                  className="text-[11px] text-zinc-500 underline decoration-white/15 hover:text-zinc-300"
                 >
-                  Cambiar servidor ({serverUrl})
+                  {serverUrl ? `Servidor: ${serverUrl}` : '¿Tienes servidor propio? (opcional)'}
                 </button>
               </div>
             )
@@ -285,7 +285,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto landscape:flex-row landscape:overflow-hidden lg:flex-row lg:overflow-hidden">
-      <div className="flex min-h-0 min-w-0 flex-col bg-[#050507] landscape:flex-1 landscape:overflow-hidden lg:flex-1 lg:overflow-hidden">
+      <div className="flex shrink-0 flex-col bg-[#050507] landscape:min-h-0 landscape:min-w-0 landscape:flex-1 landscape:shrink landscape:overflow-hidden lg:min-h-0 lg:min-w-0 lg:flex-1 lg:shrink lg:overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#111115] px-4 py-2 text-xs">
           <div className="flex items-center gap-2 text-zinc-200 min-w-0">
             <span
@@ -333,9 +333,9 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
           </div>
         </div>
 
-        <div className="relative flex flex-1 items-center justify-center p-2 sm:p-4">
+        <div className="relative flex items-center justify-center p-2 sm:p-4 landscape:min-h-0 landscape:flex-1 lg:min-h-0 lg:flex-1">
           <div
-            className={`relative flex max-h-[44vh] w-full max-w-2xl items-center justify-center overflow-hidden rounded-xl border bg-black transition-colors lg:max-h-full lg:h-full ${
+            className={`relative flex h-[38dvh] max-h-[360px] min-h-[200px] w-full max-w-2xl items-center justify-center overflow-hidden rounded-xl border bg-black transition-colors landscape:h-full landscape:max-h-full landscape:min-h-0 lg:h-full lg:max-h-full lg:min-h-0 ${
               pulseActive ? 'border-amber-400' : 'border-white/10'
             }`}
           >
@@ -343,7 +343,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
               <img
                 src={remoteFrame}
                 alt="Vista previa en vivo de la cámara remota"
-                className="max-h-[44vh] w-auto object-contain lg:max-h-full"
+                className="max-h-full max-w-full w-auto object-contain"
                 data-testid="remote-live-feed"
               />
             ) : (
@@ -495,7 +495,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
         </div>
       </div>
 
-      <aside className="w-full shrink-0 border-t border-white/10 bg-[#121216] p-4 lg:w-[360px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-5">
+      <aside className="w-full shrink-0 border-t border-white/10 bg-[#121216] p-4 safe-pb landscape:w-[300px] landscape:overflow-y-auto landscape:border-l landscape:border-t-0 landscape:p-3.5 lg:w-[360px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-5">
         <div className="space-y-4">
           <div>
             <span className="text-[11px] font-medium text-zinc-400">Zoom</span>

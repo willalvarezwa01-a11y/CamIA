@@ -18,9 +18,10 @@ Si no configuras Secrets, GitHub Actions firma cada APK con un certificado relea
 - `KEY_ALIAS`: alias de tu llave
 - `KEY_PASSWORD`: contraseña de la llave
 
-## 3. Control Remoto y Gemini IA dentro del APK
+## 3. Control Remoto entre dos teléfonos (sin servidor)
 
-Como el APK corre de forma local/offline, para enlazar **dos teléfonos** por internet o usar el botón de análisis IA en la nube:
+El APK incluye **conexión directa P2P por WebRTC** automática:
+1. En un teléfono abre **Vincular → Este teléfono es Cámara → Activar modo Cámara y generar código** (te dará un código de 6 dígitos al instante sin pedirte URL de servidor).
+2. En el segundo teléfono (otro APK o navegador web) abre **Remoto** e ingresa ese código de 6 dígitos para ver la cámara en vivo y disparar.
 
-1. Publica el servidor en una **URL pública HTTPS** (no uses las ligas privadas `ais-pre-...` porque piden inicio de sesión).
-2. En el APK abre la pestaña **Remoto** (o **Vincular dos teléfonos**) y pega esa URL HTTPS pública.
+*(Opcional: si alguna vez publicas tu propio servidor HTTPS para también usar consejos Gemini en la nube, puedes configurarlo en la opción discreta "¿Tienes servidor propio?" dentro de Remoto.)*

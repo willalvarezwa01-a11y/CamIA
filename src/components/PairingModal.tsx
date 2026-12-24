@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Camera, Check, Copy, Link2, Smartphone, Unlink, X } from 'lucide-react';
+import { Camera, Check, Copy, Link2, Loader2, Smartphone, Unlink, X } from 'lucide-react';
 import { buildRemoteJoinUrl, normalizeRoomCode, type DeviceRole } from '../utils/pairingLogic.ts';
-import { isPreviewAuthUrl, normalizeServerUrl, resolveBackendOrigin } from '../utils/serverUrl.ts';
+import { resolveBackendOrigin } from '../utils/serverUrl.ts';
 
 interface PairingModalProps {
   isOpen: boolean;
@@ -12,13 +12,10 @@ interface PairingModalProps {
   remoteCount: number;
   cameraOnline: boolean;
   pairingError: string | null;
+  isConnecting?: boolean;
   onCreateCameraRoom: () => void;
   onJoinRemoteRoom: (code: string) => void;
   onLeaveRoom: () => void;
-  isBundledApk?: boolean;
-  serverUrl?: string | null;
-  needsServerUrl?: boolean;
-  onSaveServerUrl?: (raw: string) => string | null;
 }
 
 export const PairingModal: React.FC<PairingModalProps> = ({
@@ -29,42 +26,36 @@ export const PairingModal: React.FC<PairingModalProps> = ({
   remoteCount,
   cameraOnline,
   pairingError,
+  isConnecting,
   onCreateCameraRoom,
   onJoinRemoteRoom,
   onLeaveRoom,
-  isBundledApk,
-  serverUrl,
-  needsServerUrl,
-  onSaveServerUrl,
 }) => {
   const [tab, setTab] = useState<'host' | 'join'>(role === 'remote' ? 'join' : 'host');
   const [inputCode, setInputCode] = useState('');
-  const [serverDraft, setServerDraft] = useState(serverUrl ?? '');
-  const [serverError, setServerError] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const shareOrigin = resolveBackendOrigin();
   const joinUrl = roomCode && shareOrigin ? buildRemoteJoinUrl(shareOrigin, roomCode) : '';
+  const copyValue = joinUrl || roomCode || '';
 
   useEffect(() => {
     if (!isOpen) return;
-    setServerDraft(serverUrl ?? '');
-    setServerError(null);
     if (role === 'remote') {
       setTab('join');
     } else {
       setTab('host');
     }
-  }, [isOpen, role, serverUrl]);
+  }, [isOpen, role]);
 
   useEffect(() => {
-    if (!roomCode || !isOpen || !shareOrigin) {
+    if (!roomCode || !isOpen) {
       setQrDataUrl(null);
       return;
     }
-    const url = buildRemoteJoinUrl(shareOrigin, roomCode);
-    QRCode.toDataURL(url, {
+    const qrPayload = shareOrigin ? buildRemoteJoinUrl(shareOrigin, roomCode) : roomCode;
+    QRCode.toDataURL(qrPayload, {
       width: 240,
       margin: 2,
       color: { dark: '#F4F4F5', light: '#141418' },
@@ -76,9 +67,9 @@ export const PairingModal: React.FC<PairingModalProps> = ({
   if (!isOpen) return null;
 
   const handleCopy = async () => {
-    if (!joinUrl) return;
+    if (!copyValue) return;
     try {
-      await navigator.clipboard.writeText(joinUrl);
+      await navigator.clipboard.writeText(copyValue);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -107,7 +98,7 @@ export const PairingModal: React.FC<PairingModalProps> = ({
               Vincular dos teléfonos
             </h2>
             <p className="mt-1 text-sm text-zinc-400">
-              Usa uno como cámara fija y toma la foto en vivo desde el otro.
+              Usa uno como cámara fija y toma la foto en vivo desde el otro (sin servidor propio).
             </p>
           </div>
           <button
@@ -124,7 +115,7 @@ export const PairingModal: React.FC<PairingModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('host')}
-            className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors whitespace-nowrap sm:px-3 sm:text-xs ${
               tab === 'host'
                 ? 'bg-zinc-800 text-white shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -135,7 +126,7 @@ export const PairingModal: React.FC<PairingModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('join')}
-            className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors whitespace-nowrap sm:px-3 sm:text-xs ${
               tab === 'join'
                 ? 'bg-zinc-800 text-white shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -168,7 +159,9 @@ export const PairingModal: React.FC<PairingModalProps> = ({
                     <p className="mt-2 text-xs text-zinc-300">
                       {remoteCount > 0
                         ? `Conectado: ${remoteCount} ${remoteCount === 1 ? 'control remoto activo' : 'controles remotos activos'}`
-                        : 'Escanea el QR o ingresa este código en el segundo teléfono.'}
+                        : shareOrigin
+                          ? 'Escanea el QR o ingresa este código en el segundo teléfono.'
+                          : `Abre la app en el segundo teléfono → Remoto → escribe ${roomCode}.`}
                     </p>
                   </div>
                 </div>
@@ -182,12 +175,12 @@ export const PairingModal: React.FC<PairingModalProps> = ({
                     {copied ? (
                       <>
                         <Check className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                        <span>Enlace copiado</span>
+                        <span>{joinUrl ? 'Enlace copiado' : 'Código copiado'}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4" aria-hidden="true" />
-                        <span>Copiar enlace directo</span>
+                        <span>{joinUrl ? 'Copiar enlace directo' : 'Copiar código'}</span>
                       </>
                     )}
                   </button>
@@ -206,63 +199,25 @@ export const PairingModal: React.FC<PairingModalProps> = ({
                 <div className="flex items-start gap-3">
                   <Camera className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
                   <p className="text-sm text-zinc-300">
-                    Coloca este teléfono en un trípode o superficie. Se generará un código QR y una clave de 6 dígitos para ver el encuadre y disparar desde otro dispositivo.
+                    Coloca este teléfono en un trípode o superficie. Se generará una clave de 6 dígitos (conexión directa P2P) para ver el encuadre y disparar desde otro dispositivo.
                   </p>
                 </div>
-                {isBundledApk && needsServerUrl && onSaveServerUrl ? (
-                  <div className="space-y-2.5 border-t border-white/10 pt-3">
-                    <label
-                      htmlFor="pairing-server-url"
-                      className="block text-xs font-medium text-zinc-200"
-                    >
-                      Servidor HTTPS público para enlazar teléfonos
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="pairing-server-url"
-                        type="url"
-                        value={serverDraft}
-                        onChange={(e) => {
-                          setServerDraft(e.target.value);
-                          setServerError(null);
-                        }}
-                        placeholder="https://tu-servidor-optica.run.app"
-                        className="font-mono-tech min-h-[40px] flex-1 rounded-lg border border-white/15 bg-[#0A0A0C] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isPreviewAuthUrl(serverDraft)) {
-                            setServerError('Las URLs ais-pre-/ais-dev- requieren login y fallan en APK.');
-                            return;
-                          }
-                          if (!normalizeServerUrl(serverDraft)) {
-                            setServerError('Ingresa una URL HTTPS válida.');
-                            return;
-                          }
-                          setServerError(null);
-                          onSaveServerUrl(serverDraft);
-                        }}
-                        className="min-h-[40px] rounded-lg bg-amber-500 px-3 text-xs font-semibold text-zinc-950 hover:bg-amber-400"
-                      >
-                        Guardar
-                      </button>
-                    </div>
-                    {serverError && (
-                      <p className="text-[11px] text-rose-400" role="alert">
-                        {serverError}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onCreateCameraRoom}
-                    className="min-h-[44px] w-full rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
-                  >
-                    Activar modo Cámara y generar código
-                  </button>
+                {pairingError && (
+                  <p className="text-xs text-rose-400" role="alert">
+                    {pairingError}
+                  </p>
                 )}
+                <button
+                  type="button"
+                  onClick={onCreateCameraRoom}
+                  disabled={Boolean(isConnecting)}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400 disabled:opacity-60"
+                >
+                  {isConnecting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  <span>
+                    {isConnecting ? 'Generando código en vivo…' : 'Activar modo Cámara y generar código'}
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -285,11 +240,15 @@ export const PairingModal: React.FC<PairingModalProps> = ({
                 />
                 <button
                   type="submit"
-                  disabled={!normalizeRoomCode(inputCode)}
+                  disabled={!normalizeRoomCode(inputCode) || Boolean(isConnecting)}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
                 >
-                  <Link2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Conectar</span>
+                  {isConnecting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Link2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{isConnecting ? 'Conectando…' : 'Conectar'}</span>
                 </button>
               </div>
               {pairingError && (

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildP2PCameraPeerId,
   buildRemoteJoinUrl,
+  extractRoomCodeFromScan,
   generateRoomCode,
   normalizeRoomCode,
   parsePairingQuery,
@@ -15,9 +17,12 @@ test('generateRoomCode and normalizeRoomCode handle 6-digit codes', () => {
   assert.equal(normalizeRoomCode('12345'), null);
 });
 
-test('buildRemoteJoinUrl and parsePairingQuery round-trip cleanly', () => {
+test('buildRemoteJoinUrl, extractRoomCodeFromScan, and buildP2PCameraPeerId work cleanly', () => {
   const url = buildRemoteJoinUrl('https://optica.example.com/', '482910');
   assert.equal(url, 'https://optica.example.com/?pair=482910&role=remote');
+  assert.equal(extractRoomCodeFromScan(url), '482910');
+  assert.equal(extractRoomCodeFromScan('482910'), '482910');
+  assert.equal(buildP2PCameraPeerId('482910'), 'optica-dual-cam-v1-482910');
 
   const parsed = parsePairingQuery('?pair=482910&role=remote&autostart=1');
   assert.equal(parsed.roomCode, '482910');

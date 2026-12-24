@@ -1346,7 +1346,7 @@ export default function App() {
             onSelectPhoto={(photo) => setEditingPhotoId(photo.id)}
             isBundledApk={dual.isBundledApk}
             serverUrl={dual.serverUrl}
-            needsServerUrl={dual.needsServerUrl}
+            p2pConnecting={dual.p2pConnecting}
             onSaveServerUrl={dual.updateServerUrl}
           />
         )}
@@ -1414,6 +1414,7 @@ export default function App() {
         remoteCount={dual.remoteCount}
         cameraOnline={dual.cameraOnline}
         pairingError={dual.pairingError}
+        isConnecting={dual.p2pConnecting}
         onCreateCameraRoom={() => {
           dual.createCameraRoom();
           setActiveTab('camera');
@@ -1426,10 +1427,6 @@ export default function App() {
         onLeaveRoom={() => {
           dual.leaveRoom();
         }}
-        isBundledApk={dual.isBundledApk}
-        serverUrl={dual.serverUrl}
-        needsServerUrl={dual.needsServerUrl}
-        onSaveServerUrl={dual.updateServerUrl}
       />
 
       <DarkroomEditorModal

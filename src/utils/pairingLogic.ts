@@ -20,6 +20,26 @@ export function normalizeRoomCode(input: string): string | null {
   return digits;
 }
 
+export function extractRoomCodeFromScan(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  try {
+    if (/^https?:\/\//i.test(trimmed)) {
+      const url = new URL(trimmed);
+      const pair = url.searchParams.get('pair');
+      if (pair) return normalizeRoomCode(pair);
+    }
+  } catch {
+    // Fall through to raw digit extraction
+  }
+  return normalizeRoomCode(trimmed);
+}
+
+export function buildP2PCameraPeerId(roomCode: string): string {
+  const clean = normalizeRoomCode(roomCode) ?? roomCode.replace(/\W/g, '');
+  return `optica-dual-cam-v1-${clean}`;
+}
+
 export function buildRemoteJoinUrl(origin: string, roomCode: string): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const code = normalizeRoomCode(roomCode) ?? roomCode;
