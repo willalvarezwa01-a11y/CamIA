@@ -7,7 +7,7 @@ Todo quedó automatizado con **GitHub Actions** (`.github/workflows/build-apk.ym
 1. Conecta y sube este proyecto a tu repositorio de **GitHub** (puedes usar el botón de GitHub aquí en el chat).
 2. En tu repo de GitHub ve a **Actions → Compilar APK Android (Óptica Dual)**.
 3. En cada `push` a `main` (o pulsando **Run workflow**) GitHub compilará el APK automáticamente con:
-   - `android-apk/MainActivity.kt` (botones físicos de **Subir/Bajar volumen** sin mover el volumen del sistema + detección nativa `OpticaDualAPK` para ocultar cualquier botón web de "Instalar App").
+   - `android-apk/MainActivity.java` (botones físicos de **Subir/Bajar volumen** sin mover el volumen del sistema + detección nativa `OpticaDualAPK` para ocultar cualquier botón web de "Instalar App").
    - Permisos de cámara, linterna, vibración e internet (`android-apk/AndroidManifest.permissions.xml`).
    - `capacitor.config.json` conectado por HTTPS a la app en vivo (para que **WebSockets del botón remoto**, **QR** y **Gemini IA** funcionen desde el primer instante).
 4. Al terminar el workflow (~3 minutos), baja **`optica-dual-apk`** al final de la ejecución y descompíme/instala `app-debug.apk` en tu Android.

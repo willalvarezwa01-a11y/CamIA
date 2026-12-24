@@ -31,12 +31,12 @@ jobs:
 
       - name: Instalar dependencias y compilar web
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npm run build
 
       - name: Instalar Capacitor Android
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           if [ ! -d "android" ]; then
             npx cap add android
           fi
@@ -44,12 +44,12 @@ jobs:
       - name: Aplicar MainActivity nativo (botones de volumen y modo APK)
         run: |
           mkdir -p android/app/src/main/java/com/opticadual/camera
-          cp android-apk/MainActivity.kt android/app/src/main/java/com/opticadual/camera/MainActivity.kt
+          cp android-apk/MainActivity.java android/app/src/main/java/com/opticadual/camera/MainActivity.java
 
       - name: Agregar permisos de cámara, linterna y vibración al AndroidManifest
         run: |
-          node -e "
-            const fs = require('fs');
+          node --input-type=module -e "
+            import fs from 'node:fs';
             const p = 'android/app/src/main/AndroidManifest.xml';
             let xml = fs.readFileSync(p, 'utf8');
             const lines = fs.readFileSync('android-apk/AndroidManifest.permissions.xml', 'utf8')
@@ -73,7 +73,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
