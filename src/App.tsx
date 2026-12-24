@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Link2,
   Loader2,
+  RefreshCw,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -43,6 +44,7 @@ import {
 import { parsePairingQuery } from './utils/pairingLogic.ts';
 import { useDualSocket, type RemoteCapturedPayload } from './hooks/useDualSocket.ts';
 import { useVolumeShutter } from './hooks/useVolumeShutter.ts';
+import { useAppUpdater } from './hooks/useAppUpdater.ts';
 import { useOnlineStatus } from './hooks/usePWAInstall.ts';
 import { PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { PairingModal } from './components/PairingModal.tsx';
@@ -79,6 +81,7 @@ const ZOOM_STEPS = [1, 1.5, 2, 3];
 export default function App() {
   const initialQuery = useMemo(() => parsePairingQuery(window.location.search), []);
   const isOnline = useOnlineStatus();
+  const updater = useAppUpdater();
 
   const [activeTab, setActiveTab] = useState<AppTab>(
     initialQuery.role === 'remote' ? 'remote' : 'camera'
@@ -956,6 +959,51 @@ export default function App() {
           </p>
         )}
       </div>
+
+      {/* Actualizaciones integradas (Web / APK) */}
+      <div className="rounded-xl border border-white/10 bg-black/25 p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-zinc-200">
+            {updater.isNativeApk ? 'Actualizaciones de la app' : 'Versión'}
+          </span>
+          <span className="font-mono-tech text-[11px] text-zinc-400">
+            v{updater.currentVersion}
+            {updater.isNativeApk ? ' · APK' : ''}
+          </span>
+        </div>
+
+        {updater.hasUpdate ? (
+          <button
+            type="button"
+            onClick={updater.applyUpdate}
+            className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Actualizar a v{updater.latestVersion}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void updater.checkForUpdates(true)}
+            disabled={updater.status === 'checking'}
+            className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/10 disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${updater.status === 'checking' ? 'animate-spin text-amber-400' : 'text-zinc-400'}`}
+              aria-hidden="true"
+            />
+            <span>
+              {updater.status === 'checking'
+                ? 'Buscando…'
+                : updater.status === 'up_to_date'
+                  ? 'Ya tienes la última versión'
+                  : updater.status === 'error'
+                    ? 'Sin conexión — Reintentar'
+                    : 'Buscar actualizaciones'}
+            </span>
+          </button>
+        )}
+      </div>
     </div>
   );
 
@@ -1028,6 +1076,26 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {updater.hasUpdate && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-400/30 bg-amber-500/15 px-4 py-2 text-xs text-amber-200"
+        >
+          <span>
+            Hay una actualización disponible (
+            <strong className="font-mono-tech text-white">v{updater.latestVersion}</strong>).
+          </span>
+          <button
+            type="button"
+            onClick={updater.applyUpdate}
+            className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-3 text-xs font-semibold text-zinc-950 hover:bg-amber-400"
+          >
+            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+            <span>Actualizar</span>
+          </button>
+        </div>
+      )}
 
       <main className="relative flex flex-1 flex-col overflow-hidden">
         {activeTab === 'camera' && (

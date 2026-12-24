@@ -309,6 +309,93 @@ async function startServer() {
     res.json({ ok: true, rooms: registry.size() });
   });
 
+  // App version & optional GitHub Releases APK updater endpoint (cached 5 min)
+  let releaseCache: {
+    expiresAt: number;
+    payload: {
+      version: string;
+      apkUrl: string | null;
+      releaseUrl: string | null;
+      notes: string | null;
+      publishedAt: string | null;
+    };
+  } | null = null;
+
+  app.get('/api/app/version', async (_req, res) => {
+    let pkgVersion = '1.0.0';
+    try {
+      const pkgRaw = fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8');
+      const pkg = JSON.parse(pkgRaw) as { version?: string };
+      if (pkg.version) pkgVersion = pkg.version;
+    } catch {
+      // Fallback to 1.0.0 if unreadable
+    }
+
+    const githubRepo = (process.env.GITHUB_REPO || '').trim().replace(/^\/+|\/+$/g, '');
+    if (!githubRepo || !/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(githubRepo)) {
+      res.json({
+        version: pkgVersion,
+        apkUrl: null,
+        releaseUrl: null,
+        notes: null,
+        publishedAt: null,
+      });
+      return;
+    }
+
+    if (releaseCache && releaseCache.expiresAt > Date.now()) {
+      res.json(releaseCache.payload);
+      return;
+    }
+
+    try {
+      const ghResp = await fetch(`https://api.github.com/repos/${githubRepo}/releases/latest`, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'OpticaDual-Updater',
+        },
+      });
+      if (!ghResp.ok) {
+        res.json({
+          version: pkgVersion,
+          apkUrl: null,
+          releaseUrl: null,
+          notes: null,
+          publishedAt: null,
+        });
+        return;
+      }
+      const ghData = (await ghResp.json()) as {
+        tag_name?: string;
+        html_url?: string;
+        body?: string;
+        published_at?: string;
+        assets?: Array<{ name?: string; browser_download_url?: string }>;
+      };
+      const apkAsset = ghData.assets?.find((a) => (a.name ?? '').toLowerCase().endsWith('.apk'));
+      const payload = {
+        version: (ghData.tag_name || pkgVersion).replace(/^v/i, ''),
+        apkUrl: apkAsset?.browser_download_url ?? null,
+        releaseUrl: ghData.html_url ?? null,
+        notes: ghData.body ? ghData.body.slice(0, 220) : null,
+        publishedAt: ghData.published_at ?? null,
+      };
+      releaseCache = {
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        payload,
+      };
+      res.json(payload);
+    } catch {
+      res.json({
+        version: pkgVersion,
+        apkUrl: null,
+        releaseUrl: null,
+        notes: null,
+        publishedAt: null,
+      });
+    }
+  });
+
   // AI Live Scene Coach & iPhone-Grade Photonic Parameter Advisor
   app.post('/api/ai/analyze', async (req, res) => {
     const ai = getGeminiClient();

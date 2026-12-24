@@ -1,41 +1,24 @@
-# Cómo generar el APK real de **Óptica Dual**
+# Cómo generar y actualizar el APK de **Óptica Dual** desde GitHub
 
-Este entorno web no puede compilar un archivo `.apk` binario firmado directamente en el navegador, pero el proyecto ya quedó listo para convertirlo en **APK de Android** con soporte real de **botones de volumen** (sin que aparezca la barra de volumen del sistema) y **control remoto en vivo**.
+Todo quedó automatizado con **GitHub Actions** (`.github/workflows/build-apk.yml`) para que no necesites Android Studio instalado en tu computadora.
 
-## Opción 1 (Recomendada): APK nativo con botones de volumen físicos (Capacitor)
+## 1. Compilar el APK automáticamente en GitHub (sin PC potente)
 
-En tu computadora (con Node.js y Android Studio instalados), descarga o clona este proyecto y ejecuta:
+1. Conecta y sube este proyecto a tu repositorio de **GitHub** (puedes usar el botón de GitHub aquí en el chat).
+2. En tu repo de GitHub ve a **Actions → Compilar APK Android (Óptica Dual)**.
+3. En cada `push` a `main` (o pulsando **Run workflow**) GitHub compilará el APK automáticamente con:
+   - `android-apk/MainActivity.kt` (botones físicos de **Subir/Bajar volumen** sin mover el volumen del sistema + detección nativa `OpticaDualAPK` para ocultar cualquier botón web de "Instalar App").
+   - Permisos de cámara, linterna, vibración e internet (`android-apk/AndroidManifest.permissions.xml`).
+   - `capacitor.config.json` conectado por HTTPS a la app en vivo (para que **WebSockets del botón remoto**, **QR** y **Gemini IA** funcionen desde el primer instante).
+4. Al terminar el workflow (~3 minutos), baja **`optica-dual-apk`** al final de la ejecución y descompíme/instala `app-debug.apk` en tu Android.
 
-```bash
-npm install
-npm run build
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap add android
-```
+## 2. Cómo lanzar actualizaciones dentro de la app
 
-1. **Copia el puente de teclas de volumen:**
-   Reemplaza el archivo `android/app/src/main/java/com/opticadual/camera/MainActivity.kt` por el archivo incluido en:
-   `android-apk/MainActivity.kt`
+1. Configura la variable opcional `GITHUB_REPO="tu-usuario/tu-repo"` en los Secrets/Variables del servidor para que `/api/app/version` consulte automáticamente tu última release.
+2. Cuando hagas mejoras:
+   - Sube el campo `"version"` en `package.json` (por ejemplo de `"1.0.0"` a `"1.0.1"`).
+   - Crea un tag en GitHub (`git tag v1.0.1 && git push --tags`).
+3. GitHub Actions compilará el nuevo `.apk` y lo publicará automáticamente en **Releases**.
+4. Dentro de la app (tanto en **APK** como en **Web**), el botón **Buscar actualizaciones** (y la barra superior automática cuando hay una nueva versión) ofrecerá **Actualizar a v1.0.1** al instante.
 
-2. **Agrega los permisos de cámara:**
-   Pega las líneas de `android-apk/AndroidManifest.permissions.xml` dentro de `<manifest>` en `android/app/src/main/AndroidManifest.xml`.
-
-3. **Sincroniza y compila el APK:**
-   ```bash
-   npx cap sync android
-   npx cap open android
-   ```
-   En Android Studio pulsa **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-   El archivo final aparecerá en:
-   `android/app/build/outputs/apk/debug/app-debug.apk`
-
-> **Nota:** `capacitor.config.json` ya apunta a la URL HTTPS publicada de Óptica Dual para que el **control remoto por WebSocket**, el **emparejamiento por QR** y **Gemini IA** funcionen al instante dentro del APK.
-
-## Opción 2 (Rápida sin Android Studio): PWABuilder / TWA
-
-1. Publica tu app desde AI Studio.
-2. Abre [https://www.pwabuilder.com](https://www.pwabuilder.com) y pega la URL publicada:
-   `https://ais-pre-naxrhomtk6zpgo3abt6nkm-800205625901.us-west2.run.app`
-3. Selecciona **Package for Stores → Android** y descarga el `.apk` listo para instalar.
-
-*(En modo PWABuilder/navegador también funcionan controles remotos Bluetooth tipo AB Shutter3 que envían señales de volumen o cámara, aunque en algunos teléfonos Android el sistema intercepta los botones físicos si no usas la Opción 1 con Capacitor.)*
+*(Si además quieres ver cómo luce el modo APK desde el navegador sin ocultar nada en tu PC, abre la URL agregando `?native=1`.)*

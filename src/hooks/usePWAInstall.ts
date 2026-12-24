@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isNativeAppRuntime } from '../utils/appPlatform.ts';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -8,10 +9,15 @@ interface BeforeInstallPromptEvent extends Event {
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isNativeApk, setIsNativeApk] = useState(() => isNativeAppRuntime());
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    const native = isNativeAppRuntime();
+    setIsNativeApk(native);
+
     const isStandalone =
+      native ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
@@ -51,8 +57,9 @@ export function usePWAInstall() {
   };
 
   return {
-    isInstallable: Boolean(deferredPrompt),
+    isInstallable: !isNativeApk && Boolean(deferredPrompt),
     isInstalled,
+    isNativeApk,
     isIOS,
     install,
   };

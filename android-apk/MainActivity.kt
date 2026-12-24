@@ -21,6 +21,13 @@ class MainActivity : BridgeActivity() {
         // Mantener la pantalla encendida mientras usas la cámara
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // Identificar que la app corre dentro del APK nativo (oculta avisos web de instalación)
+        bridge?.webView?.settings?.let { ws ->
+            if (!ws.userAgentString.contains("OpticaDualAPK")) {
+                ws.userAgentString = ws.userAgentString + " OpticaDualAPK/1.0.0"
+            }
+        }
+
         bridge?.webView?.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {

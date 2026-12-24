@@ -1,0 +1,90 @@
+name: Compilar APK Android (Óptica Dual)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias y compilar web
+        run: |
+          npm install
+          npm run build
+
+      - name: Instalar Capacitor Android
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Aplicar MainActivity nativo (botones de volumen y modo APK)
+        run: |
+          mkdir -p android/app/src/main/java/com/opticadual/camera
+          cp android-apk/MainActivity.kt android/app/src/main/java/com/opticadual/camera/MainActivity.kt
+
+      - name: Agregar permisos de cámara, linterna y vibración al AndroidManifest
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'android/app/src/main/AndroidManifest.xml';
+            let xml = fs.readFileSync(p, 'utf8');
+            const lines = fs.readFileSync('android-apk/AndroidManifest.permissions.xml', 'utf8')
+              .split('\n')
+              .map((l) => l.trim())
+              .filter((l) => l.startsWith('<uses-'));
+            const missing = lines.filter((l) => {
+              const m = l.match(/android:name=\"([^\"]+)\"/);
+              return !m || !xml.includes(m[1]);
+            });
+            if (missing.length > 0) {
+              xml = xml.replace('</manifest>', '    ' + missing.join('\n    ') + '\n</manifest>');
+              fs.writeFileSync(p, xml);
+            }
+          "
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Compilar APK (debug)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Subir APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: optica-dual-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Publicar Release en GitHub (cuando se sube un tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
