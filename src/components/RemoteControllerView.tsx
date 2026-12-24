@@ -21,6 +21,7 @@ import {
 } from '../utils/cameraMath.ts';
 import type { CapturedPhoto } from '../utils/galleryStore.ts';
 import { normalizeRoomCode } from '../utils/pairingLogic.ts';
+import { isPreviewAuthUrl, normalizeServerUrl } from '../utils/serverUrl.ts';
 
 interface RemoteControllerViewProps {
   roomCode: string | null;
@@ -43,6 +44,10 @@ interface RemoteControllerViewProps {
   onUpdateRemoteSettings: (partial: Partial<CameraSettings>) => void;
   onTriggerRemoteAction: (action: string) => void;
   onSelectPhoto: (photo: CapturedPhoto) => void;
+  isBundledApk?: boolean;
+  serverUrl?: string | null;
+  needsServerUrl?: boolean;
+  onSaveServerUrl?: (raw: string) => string | null;
 }
 
 const ASPECT_OPTIONS: Array<{ id: AspectRatioMode; label: string }> = [
@@ -81,9 +86,34 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
   onUpdateRemoteSettings,
   onTriggerRemoteAction,
   onSelectPhoto,
+  isBundledApk,
+  serverUrl,
+  needsServerUrl,
+  onSaveServerUrl,
 }) => {
   const [codeInput, setCodeInput] = useState('');
+  const [serverDraft, setServerDraft] = useState(serverUrl ?? '');
+  const [showServerEditor, setShowServerEditor] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [pulseActive, setPulseActive] = useState(false);
+
+  const handleSaveServer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSaveServerUrl) return;
+    if (serverDraft.trim() && isPreviewAuthUrl(serverDraft)) {
+      setServerError(
+        'Los enlaces ais-pre-/ais-dev- piden inicio de sesión y fallan en un APK. Usa una URL pública publicada.'
+      );
+      return;
+    }
+    if (serverDraft.trim() && !normalizeServerUrl(serverDraft)) {
+      setServerError('Ingresa una dirección HTTPS válida (ej. https://tu-servidor.run.app).');
+      return;
+    }
+    setServerError(null);
+    onSaveServerUrl(serverDraft);
+    setShowServerEditor(false);
+  };
 
   const handleShutterTap = () => {
     if (!cameraOnline || (countdownSeconds !== null && countdownSeconds > 0)) return;
@@ -166,7 +196,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
 
             <button
               type="submit"
-              disabled={!normalizeRoomCode(codeInput)}
+              disabled={!normalizeRoomCode(codeInput) || Boolean(needsServerUrl)}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Link2 className="h-4 w-4" aria-hidden="true" />
@@ -174,11 +204,80 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
             </button>
 
             <p className="text-center text-[11px] text-zinc-400">
-              {wsConnected
-                ? 'También podrás disparar con los botones de volumen del teléfono.'
-                : 'Conectando con el servidor de sincronización…'}
+              {needsServerUrl
+                ? 'Esta APK funciona sin internet para cámara y galería. Configura un servidor HTTPS público para usar Control Remoto.'
+                : wsConnected
+                  ? 'También podrás disparar con los botones de volumen del teléfono.'
+                  : 'Conectando con el servidor de sincronización…'}
             </p>
           </form>
+
+          {isBundledApk && onSaveServerUrl && (needsServerUrl || showServerEditor) ? (
+            <form
+              onSubmit={handleSaveServer}
+              className="mt-5 space-y-2.5 rounded-xl border border-white/10 bg-black/40 p-3.5"
+            >
+              <label
+                htmlFor="remote-server-url-input"
+                className="block text-xs font-medium text-zinc-200"
+              >
+                URL del servidor público HTTPS
+              </label>
+              <input
+                id="remote-server-url-input"
+                type="url"
+                value={serverDraft}
+                onChange={(e) => {
+                  setServerDraft(e.target.value);
+                  setServerError(null);
+                }}
+                placeholder="https://tu-servidor-optica.run.app"
+                className="font-mono-tech min-h-[40px] w-full rounded-lg border border-white/15 bg-[#0A0A0C] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
+              />
+              {serverError && (
+                <p className="text-[11px] text-rose-400" role="alert">
+                  {serverError}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  className="min-h-[38px] flex-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                >
+                  Guardar y conectar
+                </button>
+                {!needsServerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowServerEditor(false)}
+                    className="min-h-[38px] rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] leading-relaxed text-zinc-500">
+                Nota: las ligas privadas <span className="font-mono-tech">ais-pre-...</span> requieren
+                sesión y no sirven dentro del APK.
+              </p>
+            </form>
+          ) : (
+            isBundledApk &&
+            onSaveServerUrl && (
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServerDraft(serverUrl ?? '');
+                    setShowServerEditor(true);
+                  }}
+                  className="text-[11px] text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  Cambiar servidor ({serverUrl})
+                </button>
+              </div>
+            )
+          )}
         </div>
       </div>
     );

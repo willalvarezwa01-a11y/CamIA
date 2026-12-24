@@ -2,12 +2,13 @@
   "appId": "com.opticadual.camera",
   "appName": "Óptica Dual",
   "webDir": "dist",
+  "backgroundColor": "#0A0A0C",
   "server": {
-    "url": "https://ais-pre-naxrhomtk6zpgo3abt6nkm-800205625901.us-west2.run.app",
     "androidScheme": "https",
     "cleartext": false
   },
   "android": {
+    "backgroundColor": "#0A0A0C",
     "allowMixedContent": false,
     "captureInput": false,
     "webContentsDebuggingEnabled": false

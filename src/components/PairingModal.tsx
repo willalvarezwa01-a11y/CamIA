@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Camera, Check, Copy, Link2, Smartphone, Unlink, X } from 'lucide-react';
 import { buildRemoteJoinUrl, normalizeRoomCode, type DeviceRole } from '../utils/pairingLogic.ts';
+import { isPreviewAuthUrl, normalizeServerUrl, resolveBackendOrigin } from '../utils/serverUrl.ts';
 
 interface PairingModalProps {
   isOpen: boolean;
@@ -14,6 +15,10 @@ interface PairingModalProps {
   onCreateCameraRoom: () => void;
   onJoinRemoteRoom: (code: string) => void;
   onLeaveRoom: () => void;
+  isBundledApk?: boolean;
+  serverUrl?: string | null;
+  needsServerUrl?: boolean;
+  onSaveServerUrl?: (raw: string) => string | null;
 }
 
 export const PairingModal: React.FC<PairingModalProps> = ({
@@ -27,29 +32,38 @@ export const PairingModal: React.FC<PairingModalProps> = ({
   onCreateCameraRoom,
   onJoinRemoteRoom,
   onLeaveRoom,
+  isBundledApk,
+  serverUrl,
+  needsServerUrl,
+  onSaveServerUrl,
 }) => {
   const [tab, setTab] = useState<'host' | 'join'>(role === 'remote' ? 'join' : 'host');
   const [inputCode, setInputCode] = useState('');
+  const [serverDraft, setServerDraft] = useState(serverUrl ?? '');
+  const [serverError, setServerError] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const joinUrl = roomCode ? buildRemoteJoinUrl(window.location.origin, roomCode) : '';
+  const shareOrigin = resolveBackendOrigin();
+  const joinUrl = roomCode && shareOrigin ? buildRemoteJoinUrl(shareOrigin, roomCode) : '';
 
   useEffect(() => {
     if (!isOpen) return;
+    setServerDraft(serverUrl ?? '');
+    setServerError(null);
     if (role === 'remote') {
       setTab('join');
     } else {
       setTab('host');
     }
-  }, [isOpen, role]);
+  }, [isOpen, role, serverUrl]);
 
   useEffect(() => {
-    if (!roomCode || !isOpen) {
+    if (!roomCode || !isOpen || !shareOrigin) {
       setQrDataUrl(null);
       return;
     }
-    const url = buildRemoteJoinUrl(window.location.origin, roomCode);
+    const url = buildRemoteJoinUrl(shareOrigin, roomCode);
     QRCode.toDataURL(url, {
       width: 240,
       margin: 2,
@@ -57,7 +71,7 @@ export const PairingModal: React.FC<PairingModalProps> = ({
     })
       .then((data) => setQrDataUrl(data))
       .catch(() => setQrDataUrl(null));
-  }, [roomCode, isOpen]);
+  }, [roomCode, isOpen, shareOrigin]);
 
   if (!isOpen) return null;
 
@@ -195,13 +209,60 @@ export const PairingModal: React.FC<PairingModalProps> = ({
                     Coloca este teléfono en un trípode o superficie. Se generará un código QR y una clave de 6 dígitos para ver el encuadre y disparar desde otro dispositivo.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onCreateCameraRoom}
-                  className="min-h-[44px] w-full rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
-                >
-                  Activar modo Cámara y generar código
-                </button>
+                {isBundledApk && needsServerUrl && onSaveServerUrl ? (
+                  <div className="space-y-2.5 border-t border-white/10 pt-3">
+                    <label
+                      htmlFor="pairing-server-url"
+                      className="block text-xs font-medium text-zinc-200"
+                    >
+                      Servidor HTTPS público para enlazar teléfonos
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="pairing-server-url"
+                        type="url"
+                        value={serverDraft}
+                        onChange={(e) => {
+                          setServerDraft(e.target.value);
+                          setServerError(null);
+                        }}
+                        placeholder="https://tu-servidor-optica.run.app"
+                        className="font-mono-tech min-h-[40px] flex-1 rounded-lg border border-white/15 bg-[#0A0A0C] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isPreviewAuthUrl(serverDraft)) {
+                            setServerError('Las URLs ais-pre-/ais-dev- requieren login y fallan en APK.');
+                            return;
+                          }
+                          if (!normalizeServerUrl(serverDraft)) {
+                            setServerError('Ingresa una URL HTTPS válida.');
+                            return;
+                          }
+                          setServerError(null);
+                          onSaveServerUrl(serverDraft);
+                        }}
+                        className="min-h-[40px] rounded-lg bg-amber-500 px-3 text-xs font-semibold text-zinc-950 hover:bg-amber-400"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                    {serverError && (
+                      <p className="text-[11px] text-rose-400" role="alert">
+                        {serverError}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onCreateCameraRoom}
+                    className="min-h-[44px] w-full rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
+                  >
+                    Activar modo Cámara y generar código
+                  </button>
+                )}
               </div>
             )}
           </div>

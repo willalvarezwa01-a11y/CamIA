@@ -29,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Instalar dependencias y compilar web
+      - name: Instalar dependencias y compilar app offline (dist/)
         run: |
           npm install --legacy-peer-deps
           npm run build
@@ -66,25 +66,185 @@ jobs:
             }
           "
 
-      - name: Sincronizar Capacitor
+      - name: Generar íconos reales de Óptica Dual (todas las densidades Android)
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          res_dir = "android/app/src/main/res"
+          base_icon = Image.open("public/pwa-512x512.png").convert("RGBA")
+          maskable_icon = Image.open("public/pwa-maskable-512x512.png").convert("RGBA")
+
+          # Remove default Capacitor/Android vector icon drawables that hide custom PNGs
+          for stale in [
+              os.path.join(res_dir, "drawable", "ic_launcher_background.xml"),
+              os.path.join(res_dir, "drawable-v24", "ic_launcher_foreground.xml"),
+              os.path.join(res_dir, "drawable", "ic_launcher_foreground.xml"),
+          ]:
+              if os.path.exists(stale):
+                  os.remove(stale)
+
+          densities = {
+              "mdpi": (48, 108),
+              "hdpi": (72, 162),
+              "xhdpi": (96, 216),
+              "xxhdpi": (144, 324),
+              "xxxhdpi": (192, 432),
+          }
+
+          for name, (legacy_px, fg_px) in densities.items():
+              out_dir = os.path.join(res_dir, f"mipmap-{name}")
+              os.makedirs(out_dir, exist_ok=True)
+
+              # Standard launcher icon
+              sq = base_icon.resize((legacy_px, legacy_px), Image.Resampling.LANCZOS)
+              sq.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              # Circular launcher icon with antialiased mask
+              supersample = legacy_px * 4
+              mask = Image.new("L", (supersample, supersample), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, supersample - 1, supersample - 1), fill=255)
+              mask = mask.resize((legacy_px, legacy_px), Image.Resampling.LANCZOS)
+              rnd = Image.new("RGBA", (legacy_px, legacy_px), (0, 0, 0, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+              # Adaptive icon foreground (safe-zone padded on dark obsidian #0A0A0C)
+              fg_canvas = Image.new("RGBA", (fg_px, fg_px), (10, 10, 12, 255))
+              inner_px = int(round(fg_px * 0.78))
+              inner = maskable_icon.resize((inner_px, inner_px), Image.Resampling.LANCZOS)
+              offset = (fg_px - inner_px) // 2
+              fg_canvas.paste(inner, (offset, offset), inner)
+              fg_canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"), "PNG")
+
+          # Replace splash screens with clean #0A0A0C background + centered lens logo
+          splash_dir = os.path.join(res_dir, "drawable")
+          os.makedirs(splash_dir, exist_ok=True)
+          splash = Image.new("RGBA", (1080, 1920), (10, 10, 12, 255))
+          logo = base_icon.resize((320, 320), Image.Resampling.LANCZOS)
+          splash.paste(logo, ((1080 - 320) // 2, (1920 - 320) // 2), logo)
+          splash.convert("RGB").save(os.path.join(splash_dir, "splash.png"), "PNG")
+
+          # Adaptive icon XML + solid obsidian background color
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          with open(os.path.join(values_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
+              f.write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<resources>\n'
+                  '    <color name="ic_launcher_background">#0A0A0C</color>\n'
+                  '</resources>\n'
+              )
+
+          anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi_dir, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          for fname in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(anydpi_dir, fname), "w", encoding="utf-8") as f:
+                  f.write(adaptive_xml)
+          PY
+
+      - name: Sincronizar versión desde package.json
+        run: |
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const ver = String(pkg.version || '1.0.0').replace(/^v/, '');
+            const [maj = 1, min = 0, pat = 0] = ver.split('.').map((n) => Number.parseInt(n, 10) || 0);
+            const code = maj * 10000 + min * 100 + pat;
+            const gradlePath = 'android/app/build.gradle';
+            let gradle = fs.readFileSync(gradlePath, 'utf8');
+            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ' + code);
+            gradle = gradle.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"' + ver + '\"');
+            fs.writeFileSync(gradlePath, gradle);
+            console.log('Android version set to', ver, '(code ' + code + ')');
+          "
+
+      - name: Sincronizar Capacitor (empaqueta dist/ dentro del APK)
         run: npx cap sync android
 
-      - name: Compilar APK (debug)
+      - name: Compilar APK Release
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Subir APK como artefacto descargable
+      - name: Firmar APK Release (v1 + v2 + v3) y verificar firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR="$(ls -d "${SDK_ROOT}/build-tools/"* | sort -V | tail -n 1)"
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          ALIGNED_APK="/tmp/optica-dual-aligned.apk"
+          SIGNED_APK="android/app/build/outputs/apk/release/app-release.apk"
+          KEYSTORE_PATH="/tmp/optica-release.jks"
+
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "Usando keystore persistente desde GitHub Secrets..."
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            KS_PASS="$KEYSTORE_PASSWORD"
+            K_ALIAS="$KEY_ALIAS"
+            K_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          else
+            echo "Generando keystore release temporal en CI (configura Secrets KEYSTORE_* para conservar la misma firma entre versiones)..."
+            KS_PASS="OpticaDualRelease2026"
+            K_ALIAS="optica_dual"
+            K_PASS="$KS_PASS"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias "$K_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" \
+              -keypass "$K_PASS" \
+              -dname "CN=Optica Dual, OU=Camera, O=Optica Dual, L=CDMX, S=CDMX, C=MX"
+          fi
+
+          "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$APKSIGNER" sign \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias "$K_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$K_PASS" \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$APKSIGNER" verify --verbose "$SIGNED_APK"
+          rm -f "$KEYSTORE_PATH" "$ALIGNED_APK"
+          ls -lh "$SIGNED_APK"
+
+      - name: Subir APK firmado como artefacto descargable
         uses: actions/upload-artifact@v4
         with:
-          name: optica-dual-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: optica-dual-signed-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
       - name: Publicar Release en GitHub (cuando se sube un tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true

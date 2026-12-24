@@ -1,24 +1,26 @@
 # Cómo generar y actualizar el APK de **Óptica Dual** desde GitHub
 
-Todo quedó automatizado con **GitHub Actions** (`.github/workflows/build-apk.yml`) para que no necesites Android Studio instalado en tu computadora.
+El workflow `.github/workflows/build-apk.yml` ahora genera un **`app-release.apk` firmado**, con el **ícono real de Óptica Dual** y con la app **empaquetada localmente dentro del APK** (abre al instante y funciona sin internet, sin error `ERR_HTTP_RESPONSE_CODE_FAILURE`).
 
-## 1. Compilar el APK automáticamente en GitHub (sin PC potente)
+## 1. Qué incluye automáticamente cada APK
 
-1. Conecta y sube este proyecto a tu repositorio de **GitHub** (puedes usar el botón de GitHub aquí en el chat).
-2. En tu repo de GitHub ve a **Actions → Compilar APK Android (Óptica Dual)**.
-3. En cada `push` a `main` (o pulsando **Run workflow**) GitHub compilará el APK automáticamente con:
-   - `android-apk/MainActivity.java` (botones físicos de **Subir/Bajar volumen** sin mover el volumen del sistema + detección nativa `OpticaDualAPK` para ocultar cualquier botón web de "Instalar App").
-   - Permisos de cámara, linterna, vibración e internet (`android-apk/AndroidManifest.permissions.xml`).
-   - `capacitor.config.json` conectado por HTTPS a la app en vivo (para que **WebSockets del botón remoto**, **QR** y **Gemini IA** funcionen desde el primer instante).
-4. Al terminar el workflow (~3 minutos), baja **`optica-dual-apk`** al final de la ejecución y descompíme/instala `app-debug.apk` en tu Android.
+- **App 100% empaquetada (`dist/`)**: cámara, HDR Pro, Retrato, Nocturno apilado, Ultra HD 2×, galería IndexedDB y teclas físicas de volumen funcionan **offline** sin depender de ligas `ais-pre-...`.
+- **Íconos reales en todas las densidades Android** (`mdpi` a `xxxhdpi`): lente blanco/ámbar sobre fondo `#0A0A0C` (incluye ícono circular y adaptativo).
+- **Firma Release v1 + v2 + v3** verificada con `apksigner verify`.
+- **Versión sincronizada** automáticamente con `package.json`.
 
-## 2. Cómo lanzar actualizaciones dentro de la app
+## 2. Cómo conservar la misma firma al actualizar sin desinstalar
 
-1. Configura la variable opcional `GITHUB_REPO="tu-usuario/tu-repo"` en los Secrets/Variables del servidor para que `/api/app/version` consulte automáticamente tu última release.
-2. Cuando hagas mejoras:
-   - Sube el campo `"version"` en `package.json` (por ejemplo de `"1.0.0"` a `"1.0.1"`).
-   - Crea un tag en GitHub (`git tag v1.0.1 && git push --tags`).
-3. GitHub Actions compilará el nuevo `.apk` y lo publicará automáticamente en **Releases**.
-4. Dentro de la app (tanto en **APK** como en **Web**), el botón **Buscar actualizaciones** (y la barra superior automática cuando hay una nueva versión) ofrecerá **Actualizar a v1.0.1** al instante.
+Si no configuras Secrets, GitHub Actions firma cada APK con un certificado release nuevo (Android te pedirá desinstalar la versión anterior antes de instalar la nueva). Para poder actualizar **encima** de la misma app, crea un keystore una sola vez y guarda estos 4 Secrets en **GitHub → Settings → Secrets and variables → Actions**:
 
-*(Si además quieres ver cómo luce el modo APK desde el navegador sin ocultar nada en tu PC, abre la URL agregando `?native=1`.)*
+- `KEYSTORE_BASE64`: tu archivo `.jks` convertido con `base64 -w0 mi-llave.jks`
+- `KEYSTORE_PASSWORD`: contraseña del keystore
+- `KEY_ALIAS`: alias de tu llave
+- `KEY_PASSWORD`: contraseña de la llave
+
+## 3. Control Remoto y Gemini IA dentro del APK
+
+Como el APK corre de forma local/offline, para enlazar **dos teléfonos** por internet o usar el botón de análisis IA en la nube:
+
+1. Publica el servidor en una **URL pública HTTPS** (no uses las ligas privadas `ais-pre-...` porque piden inicio de sesión).
+2. En el APK abre la pestaña **Remoto** (o **Vincular dos teléfonos**) y pega esa URL HTTPS pública.

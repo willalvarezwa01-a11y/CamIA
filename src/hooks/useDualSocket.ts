@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CameraSettings } from '../utils/cameraMath.ts';
 import type { DeviceRole } from '../utils/pairingLogic.ts';
+import {
+  buildWebSocketUrl,
+  getSavedServerUrl,
+  isBundledApkRuntime,
+  saveServerUrl,
+} from '../utils/serverUrl.ts';
 
 export interface RemoteCapturedPayload {
   photoDataUrl: string;
@@ -30,6 +36,9 @@ export function useDualSocket(options: UseDualSocketOptions) {
   const pendingCreateRef = useRef(false);
   const intentionallyUnmountedRef = useRef(false);
 
+  const [serverUrl, setServerUrlState] = useState<string | null>(() => getSavedServerUrl());
+  const isBundledApk = isBundledApkRuntime();
+  const needsServerUrl = isBundledApk && !serverUrl;
   const [wsConnected, setWsConnected] = useState(false);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [role, setRole] = useState<DeviceRole>('solo');
@@ -39,8 +48,13 @@ export function useDualSocket(options: UseDualSocketOptions) {
   const [remoteSceneSource, setRemoteSceneSource] = useState<string>('camera');
   const [pairingError, setPairingError] = useState<string | null>(null);
 
-  const connectSocket = useCallback(() => {
+  const connectSocket = useCallback((originOverride?: string | null) => {
     if (intentionallyUnmountedRef.current) return;
+    const wsUrl = buildWebSocketUrl(originOverride);
+    if (!wsUrl) {
+      setWsConnected(false);
+      return;
+    }
     if (
       wsRef.current &&
       (wsRef.current.readyState === WebSocket.OPEN ||
@@ -49,8 +63,7 @@ export function useDualSocket(options: UseDualSocketOptions) {
       return;
     }
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -164,12 +177,40 @@ export function useDualSocket(options: UseDualSocketOptions) {
     ws.onclose = () => {
       setWsConnected(false);
       if (intentionallyUnmountedRef.current) return;
+      if (!buildWebSocketUrl()) return;
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = window.setTimeout(() => {
         connectSocket();
       }, 1600);
     };
   }, []);
+
+  const updateServerUrl = useCallback(
+    (raw: string): string | null => {
+      const saved = saveServerUrl(raw);
+      setServerUrlState(saved);
+      setPairingError(null);
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (wsRef.current) {
+        try {
+          wsRef.current.onclose = null;
+          wsRef.current.close();
+        } catch {
+          // Ignore close errors
+        }
+        wsRef.current = null;
+      }
+      setWsConnected(false);
+      if (saved) {
+        connectSocket(saved);
+      }
+      return saved;
+    },
+    [connectSocket]
+  );
 
   useEffect(() => {
     intentionallyUnmountedRef.current = false;
@@ -190,6 +231,10 @@ export function useDualSocket(options: UseDualSocketOptions) {
   }, []);
 
   const createCameraRoom = useCallback(() => {
+    if (!buildWebSocketUrl()) {
+      setPairingError('Configura primero la URL pública HTTPS del servidor.');
+      return;
+    }
     setPairingError(null);
     if (!sendRaw({ type: 'room:create' })) {
       pendingCreateRef.current = true;
@@ -199,6 +244,10 @@ export function useDualSocket(options: UseDualSocketOptions) {
 
   const joinRoom = useCallback(
     (code: string, targetRole: 'camera' | 'remote') => {
+      if (!buildWebSocketUrl()) {
+        setPairingError('Configura primero la URL pública HTTPS del servidor.');
+        return;
+      }
       setPairingError(null);
       pendingCreateRef.current = false;
       currentRoomRef.current = { code, role: targetRole };
@@ -278,6 +327,9 @@ export function useDualSocket(options: UseDualSocketOptions) {
   );
 
   return {
+    serverUrl,
+    isBundledApk,
+    needsServerUrl,
     wsConnected,
     roomCode,
     role,
@@ -286,6 +338,7 @@ export function useDualSocket(options: UseDualSocketOptions) {
     remoteFrame,
     remoteSceneSource,
     pairingError,
+    updateServerUrl,
     createCameraRoom,
     joinRoom,
     leaveRoom,

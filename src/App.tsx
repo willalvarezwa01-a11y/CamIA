@@ -42,6 +42,7 @@ import {
   runRealPhotoEnhancement,
 } from './utils/imageProcessor.ts';
 import { parsePairingQuery } from './utils/pairingLogic.ts';
+import { buildApiUrl } from './utils/serverUrl.ts';
 import { useDualSocket, type RemoteCapturedPayload } from './hooks/useDualSocket.ts';
 import { useVolumeShutter } from './hooks/useVolumeShutter.ts';
 import { useAppUpdater } from './hooks/useAppUpdater.ts';
@@ -340,10 +341,18 @@ export default function App() {
       return;
     }
 
+    const analyzeEndpoint = buildApiUrl('/api/ai/analyze');
+    if (!analyzeEndpoint) {
+      setAiError(
+        'Para análisis IA en la nube, configura una URL pública HTTPS en la pestaña Remoto. El motor HDR/Retrato/Nocturno funciona 100% local sin internet.'
+      );
+      return;
+    }
+
     setIsAnalyzingAi(true);
     setAiError(null);
     try {
-      const response = await fetch('/api/ai/analyze', {
+      const response = await fetch(analyzeEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageDataUrl: frame }),
@@ -1333,6 +1342,10 @@ export default function App() {
             }}
             onTriggerRemoteAction={(action) => dual.sendRemoteAction(action)}
             onSelectPhoto={(photo) => setEditingPhotoId(photo.id)}
+            isBundledApk={dual.isBundledApk}
+            serverUrl={dual.serverUrl}
+            needsServerUrl={dual.needsServerUrl}
+            onSaveServerUrl={dual.updateServerUrl}
           />
         )}
 
@@ -1411,6 +1424,10 @@ export default function App() {
         onLeaveRoom={() => {
           dual.leaveRoom();
         }}
+        isBundledApk={dual.isBundledApk}
+        serverUrl={dual.serverUrl}
+        needsServerUrl={dual.needsServerUrl}
+        onSaveServerUrl={dual.updateServerUrl}
       />
 
       <DarkroomEditorModal

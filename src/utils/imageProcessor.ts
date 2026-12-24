@@ -20,6 +20,7 @@ import {
   type EnhanceRecipe,
   type EnhanceStyleId,
 } from './computationalPhoto.ts';
+import { buildApiUrl } from './serverUrl.ts';
 
 let sharedWorker: Worker | null = null;
 let workerDisabled = false;
@@ -640,30 +641,33 @@ export async function runRealPhotoEnhancement(
     summary = localStats.summary;
 
     if (options.useCloudRecipe !== false) {
-      try {
-        const resp = await fetch('/api/ai/enhance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageDataUrl: options.thumbDataUrl || rawDataUrl,
-            styleGoal: options.styleGoal || 'Smart HDR equilibrado y nítido',
-          }),
-        });
-        if (resp.ok) {
-          const payload = (await resp.json()) as {
-            recipe?: Partial<EnhanceRecipe>;
-            summary?: string;
-          };
-          if (payload.recipe) {
-            recipe = { ...recipe, ...payload.recipe };
-            usedCloudAi = true;
+      const enhanceEndpoint = buildApiUrl('/api/ai/enhance');
+      if (enhanceEndpoint) {
+        try {
+          const resp = await fetch(enhanceEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageDataUrl: options.thumbDataUrl || rawDataUrl,
+              styleGoal: options.styleGoal || 'Smart HDR equilibrado y nítido',
+            }),
+          });
+          if (resp.ok) {
+            const payload = (await resp.json()) as {
+              recipe?: Partial<EnhanceRecipe>;
+              summary?: string;
+            };
+            if (payload.recipe) {
+              recipe = { ...recipe, ...payload.recipe };
+              usedCloudAi = true;
+            }
+            if (payload.summary) {
+              summary = payload.summary;
+            }
           }
-          if (payload.summary) {
-            summary = payload.summary;
-          }
+        } catch {
+          // Offline or server busy -> seamlessly use local computed recipe
         }
-      } catch {
-        // Offline or server busy -> seamlessly use local computed recipe
       }
     }
   }

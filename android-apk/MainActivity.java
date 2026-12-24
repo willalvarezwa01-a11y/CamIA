@@ -9,12 +9,11 @@ import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * MainActivity nativo para el APK de Óptica Dual (Java puro para compatibilidad
- * directa con cualquier versión de Capacitor Android sin configurar Kotlin).
- * 1. Marca el User-Agent con OpticaDualAPK/1.0.0 para ocultar botones web de descarga.
- * 2. Concede el permiso de cámara al WebView cuando el usuario ya aceptó en Android.
+ * MainActivity nativo para el APK de Óptica Dual.
+ * 1. Marca el User-Agent con OpticaDualAPK/1.0.0 para ocultar avisos web de instalación.
+ * 2. Permite reproducción automática de la vista de cámara y concede permisos al WebView.
  * 3. Intercepta los botones físicos de Volumen Arriba / Abajo / Cámara sin mover
- *    el volumen del sistema y dispara el evento 'optica:volume-shutter' en la app.
+ *    el volumen del sistema y dispara 'optica:volume-shutter' en la app.
  */
 public class MainActivity extends BridgeActivity {
 
@@ -27,6 +26,9 @@ public class MainActivity extends BridgeActivity {
 
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebSettings settings = getBridge().getWebView().getSettings();
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setDomStorageEnabled(true);
+            settings.setDatabaseEnabled(true);
             String ua = settings.getUserAgentString();
             if (ua != null && !ua.contains("OpticaDualAPK")) {
                 settings.setUserAgentString(ua + " OpticaDualAPK/1.0.0");
@@ -65,7 +67,7 @@ public class MainActivity extends BridgeActivity {
             final String js = "window.dispatchEvent(new CustomEvent('optica:volume-shutter', { detail: { key: '"
                 + direction + "' } }));";
             getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
-            return true; // Evita que Android suba o baje el volumen
+            return true;
         }
 
         return super.onKeyDown(keyCode, event);

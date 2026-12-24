@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_VERSION, compareSemver, isNativeAppRuntime } from '../utils/appPlatform.ts';
+import { buildApiUrl } from '../utils/serverUrl.ts';
 
 export interface AppVersionPayload {
   version: string;
@@ -83,8 +84,16 @@ export function useAppUpdater() {
       }
     }
 
+    const versionEndpoint = buildApiUrl('/api/app/version');
+    if (!versionEndpoint) {
+      if (manual) {
+        setStatus(foundSwUpdate ? 'available' : 'up_to_date');
+      }
+      return;
+    }
+
     try {
-      const resp = await fetch('/api/app/version', { cache: 'no-store' });
+      const resp = await fetch(versionEndpoint, { cache: 'no-store' });
       if (!resp.ok) {
         if (manual) setStatus(foundSwUpdate ? 'available' : 'up_to_date');
         return;
