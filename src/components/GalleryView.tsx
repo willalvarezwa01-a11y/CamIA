@@ -1,5 +1,5 @@
-import React from 'react';
-import { Camera, Download, Image as ImageIcon, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, Check, Download, Image as ImageIcon, Sparkles } from 'lucide-react';
 import type { CapturedPhoto } from '../utils/galleryStore.ts';
 import { formatBytes, formatMegapixels, getPresetById } from '../utils/cameraMath.ts';
 import { getEnhancePresetById } from '../utils/computationalPhoto.ts';
@@ -16,17 +16,29 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onSelectPhoto,
   onGoToCamera,
 }) => {
-  const handleQuickDownload = (e: React.MouseEvent, photo: CapturedPhoto) => {
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleQuickDownload = async (e: React.MouseEvent, photo: CapturedPhoto) => {
     e.stopPropagation();
-    void downloadPhotoBlob(
+    const res = await downloadPhotoBlob(
       photo.processedDataUrl,
       `optica-dual-${photo.width}x${photo.height}-${photo.id.slice(0, 6)}.jpg`
     );
+    setToast({ ok: res.ok, text: res.message });
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setToast(null), 3000);
   };
 
   if (photos.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6 text-center safe-pb">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-[#141418] text-zinc-400">
           <ImageIcon className="h-7 w-7" aria-hidden="true" />
         </div>
@@ -47,18 +59,32 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+    <div className="relative min-h-0 flex-1 overflow-y-auto px-3 py-4 safe-pb sm:px-6 sm:py-6">
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-16 left-1/2 z-40 flex max-w-[90vw] -translate-x-1/2 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium shadow-xl md:bottom-5 ${
+            toast.ok
+              ? 'border-emerald-400/45 bg-[#111312]/95 text-emerald-300'
+              : 'border-rose-400/45 bg-[#171112]/95 text-rose-300'
+          }`}
+        >
+          {toast.ok && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          <span className="truncate">{toast.text}</span>
+        </div>
+      )}
+
       <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-3 sm:pb-4">
           <div>
-            <h1 className="font-display text-2xl font-semibold text-white">Galería</h1>
-            <p className="mt-1 text-xs text-zinc-400">
-              {photos.length} {photos.length === 1 ? 'foto guardada' : 'fotos guardadas'} · Toca cualquier foto para editar o descargar en calidad original
+            <h1 className="font-display text-xl font-semibold text-white sm:text-2xl">Galería</h1>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              {photos.length} {photos.length === 1 ? 'foto guardada' : 'fotos guardadas'} · Toca para editar o guardar en el teléfono
             </p>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
           {photos.map((photo) => {
             const preset = getPresetById(photo.presetId);
             const dateLabel = new Date(photo.createdAt).toLocaleTimeString('es-ES', {
@@ -71,7 +97,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             return (
               <div
                 key={photo.id}
-                className="group overflow-hidden rounded-2xl border border-white/10 bg-[#141418] transition-colors hover:border-white/25"
+                className="group overflow-hidden rounded-xl border border-white/10 bg-[#141418] transition-colors hover:border-white/25 sm:rounded-2xl"
               >
                 <button
                   type="button"
@@ -86,36 +112,34 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     className="h-full w-full object-cover"
                   />
                   {photo.enhanceStatus === 'enhancing' && (
-                    <span className="absolute right-2 top-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                    <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300 sm:right-2 sm:top-2 sm:text-[10px]">
                       Mejorando…
                     </span>
                   )}
                   {photo.enhanceStatus === 'done' && (
-                    <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-zinc-950">
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-zinc-950 sm:right-2 sm:top-2 sm:text-[10px]">
+                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                       IA
                     </span>
                   )}
                 </button>
 
-                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex items-center justify-between gap-2 px-2.5 py-2 sm:px-3.5 sm:py-2.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-white truncate">
-                      <span>
-                        {photo.enhanceStatus === 'done'
-                          ? `${getEnhancePresetById(photo.enhanceStyleId ?? 'pro_hdr').label} IA`
-                          : preset.name}
-                      </span>
+                    <div className="truncate text-xs font-medium text-white sm:text-sm">
+                      {photo.enhanceStatus === 'done'
+                        ? `${getEnhancePresetById(photo.enhanceStyleId ?? 'pro_hdr').label} IA`
+                        : preset.name}
                     </div>
-                    <div className="mt-0.5 font-mono-tech text-[11px] text-zinc-400 truncate">
-                      {mpLabel} · {photo.width}×{photo.height} · {sizeLabel}
+                    <div className="mt-0.5 truncate font-mono-tech text-[10px] text-zinc-400 sm:text-[11px]">
+                      {mpLabel} · {sizeLabel}
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => handleQuickDownload(e, photo)}
-                    className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-200 transition-colors hover:bg-white/15 hover:text-white"
-                    aria-label="Descargar fotografía"
+                    onClick={(e) => void handleQuickDownload(e, photo)}
+                    className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-200 transition-colors hover:bg-white/15 hover:text-white sm:min-h-[42px] sm:min-w-[42px] sm:rounded-xl"
+                    aria-label="Guardar fotografía en el teléfono"
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />
                   </button>

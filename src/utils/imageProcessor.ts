@@ -175,26 +175,147 @@ async function runStackAndEnhanceOffMainThread(
  * Reliable full-resolution file download via Blob URL (prevents truncation on mobile Safari/Chrome
  * with large 12 MP data URLs).
  */
-export async function downloadPhotoBlob(dataUrl: string, filename: string): Promise<void> {
+export interface SavePhotoResult {
+  ok: boolean;
+  method: 'native' | 'share' | 'download';
+  message: string;
+}
+
+interface OpticaNativeBridge {
+  savePhoto?: (base64OrDataUrl: string, filename: string) => string;
+  sharePhoto?: (base64OrDataUrl: string, filename: string) => string;
+}
+
+export function getOpticaNativeBridge(): OpticaNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { OpticaNative?: OpticaNativeBridge }).OpticaNative;
+  return bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx < 0) {
+    throw new Error('Formato de imagen inválido.');
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const mimeMatch = header.match(/data:([^;]+)/i);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const base64 = dataUrl.slice(commaIdx + 1);
+  const binStr = atob(base64);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i += 1) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export async function downloadPhotoBlob(
+  dataUrl: string,
+  filename: string
+): Promise<SavePhotoResult> {
+  // 1. Compiled Android APK: save straight into MediaStore (Pictures/Optica Dual)
+  const native = getOpticaNativeBridge();
+  if (native?.savePhoto) {
+    try {
+      const rawRes = native.savePhoto(dataUrl, filename);
+      const parsed = JSON.parse(rawRes) as { ok?: boolean; location?: string; error?: string };
+      if (parsed.ok) {
+        return {
+          ok: true,
+          method: 'native',
+          message: `Guardada en tu galería (${parsed.location || 'Pictures/Optica Dual'})`,
+        };
+      }
+      return {
+        ok: false,
+        method: 'native',
+        message: parsed.error || 'Android no permitió guardar la imagen.',
+      };
+    } catch {
+      return {
+        ok: false,
+        method: 'native',
+        message: 'Error al guardar en la galería del teléfono.',
+      };
+    }
+  }
+
+  // 2. Web / PWA / Mobile browsers: build real binary Blob (never fragile fetch(dataUrl) for huge JPEGs)
   try {
-    const resp = await fetch(dataUrl);
-    const blob = await resp.blob();
+    const blob = dataUrlToBlob(dataUrl);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    link.rel = 'noopener';
     document.body.appendChild(link);
     link.click();
     link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return {
+      ok: true,
+      method: 'download',
+      message: 'Foto descargada en tu dispositivo',
+    };
   } catch {
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    try {
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return {
+        ok: true,
+        method: 'download',
+        message: 'Descarga iniciada',
+      };
+    } catch {
+      return {
+        ok: false,
+        method: 'download',
+        message: 'No se pudo descargar. Prueba con Compartir.',
+      };
+    }
   }
+}
+
+export async function sharePhotoBlob(
+  dataUrl: string,
+  filename: string
+): Promise<SavePhotoResult> {
+  const native = getOpticaNativeBridge();
+  if (native?.sharePhoto) {
+    try {
+      const rawRes = native.sharePhoto(dataUrl, filename);
+      const parsed = JSON.parse(rawRes) as { ok?: boolean; error?: string };
+      if (parsed.ok) {
+        return { ok: true, method: 'share', message: 'Menú para compartir abierto' };
+      }
+      return { ok: false, method: 'share', message: parsed.error || 'No se pudo compartir.' };
+    } catch {
+      return { ok: false, method: 'share', message: 'No se pudo abrir compartir.' };
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+      const canShareFiles =
+        typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] });
+      if (canShareFiles) {
+        await navigator.share({ files: [file], title: 'Óptica Dual' });
+        return { ok: true, method: 'share', message: 'Foto lista para guardar o compartir' };
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return { ok: true, method: 'share', message: 'Compartir cancelado' };
+      }
+    }
+  }
+
+  return downloadPhotoBlob(dataUrl, filename);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

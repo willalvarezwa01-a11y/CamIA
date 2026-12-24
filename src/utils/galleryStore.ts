@@ -72,17 +72,36 @@ export async function loadAllPhotos(): Promise<CapturedPhoto[]> {
   }
 }
 
-export async function putPhotoInDb(photo: CapturedPhoto): Promise<void> {
+export async function putPhotoInDb(photo: CapturedPhoto): Promise<boolean> {
   try {
     const db = await openDb();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(photo);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
+    const writeOnce = () =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(photo);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
+      });
+
+    try {
+      await writeOnce();
+      return true;
+    } catch {
+      // Likely QuotaExceededError on mobile WebView with large 12-20 MP JPEGs: evict oldest photos & retry
+      const all = await loadAllPhotos();
+      const sortedOldest = [...all].sort((a, b) => a.createdAt - b.createdAt);
+      const toRemove = sortedOldest.slice(0, Math.min(3, Math.max(1, sortedOldest.length)));
+      for (const old of toRemove) {
+        if (old.id !== photo.id) {
+          await deletePhotoFromDb(old.id);
+        }
+      }
+      await writeOnce();
+      return true;
+    }
   } catch {
-    // Non-fatal
+    return false;
   }
 }
 

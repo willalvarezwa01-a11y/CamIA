@@ -95,12 +95,12 @@ export const PairingModal: React.FC<PairingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="safe-pt safe-pb safe-px fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pairing-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#141418] p-6 shadow-2xl">
+      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#141418] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="pairing-modal-title" className="font-display text-xl font-semibold text-white">

@@ -605,12 +605,12 @@ export const ViewfinderCanvas: React.FC<ViewfinderCanvasProps> = ({
 
   return (
     <div
-      className="relative flex flex-1 items-center justify-center overflow-hidden bg-black p-1 sm:p-3"
+      className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden bg-black p-1 sm:p-2.5"
       data-testid="viewfinder-stage"
     >
       <div
         onClick={handleTapToFocus}
-        className={`relative flex max-h-full max-w-full cursor-crosshair items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black ${frameAspectClass}`}
+        className={`relative flex min-h-0 min-w-0 max-h-full max-w-full cursor-crosshair items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black ${frameAspectClass}`}
       >
         {sceneSource === 'camera' ? (
           <>
@@ -632,14 +632,14 @@ export const ViewfinderCanvas: React.FC<ViewfinderCanvasProps> = ({
             {cameraError && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute inset-0 z-10 flex cursor-default flex-col items-center justify-center bg-[#0D0D10] p-6 text-center"
+                className="absolute inset-0 z-10 flex cursor-default flex-col items-center justify-center overflow-y-auto bg-[#0D0D10] p-4 text-center sm:p-6"
               >
-                <CameraOff className="h-10 w-10 text-zinc-400" aria-hidden="true" />
-                <p className="mt-3 max-w-xs text-sm font-medium text-zinc-200">{cameraError}</p>
+                <CameraOff className="h-9 w-9 shrink-0 text-zinc-400 sm:h-10 sm:w-10" aria-hidden="true" />
+                <p className="mt-2.5 max-w-xs text-sm font-medium text-zinc-200">{cameraError}</p>
                 <p className="mt-1 max-w-xs text-xs text-zinc-400">
                   Abre esta página en tu teléfono con HTTPS o prueba una escena de ejemplo.
                 </p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => onSceneSourceChange('demo_portrait')}
@@ -664,7 +664,7 @@ export const ViewfinderCanvas: React.FC<ViewfinderCanvasProps> = ({
             src={DEMO_SCENES[sceneSource].src}
             alt={DEMO_SCENES[sceneSource].label}
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain"
             style={{
               filter: cssFilter === 'none' ? undefined : cssFilter,
               transform: combinedTransform,

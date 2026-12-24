@@ -131,8 +131,8 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
 
   if (!roomCode) {
     return (
-      <div className="flex flex-1 items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141418] p-6 shadow-2xl">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-3.5 safe-pb sm:p-8">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141418] p-5 shadow-2xl sm:p-6">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
               <Camera className="h-5 w-5" aria-hidden="true" />
@@ -284,8 +284,8 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="flex flex-col bg-[#050507] lg:flex-1 lg:overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto landscape:flex-row landscape:overflow-hidden lg:flex-row lg:overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-col bg-[#050507] landscape:flex-1 landscape:overflow-hidden lg:flex-1 lg:overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#111115] px-4 py-2 text-xs">
           <div className="flex items-center gap-2 text-zinc-200 min-w-0">
             <span

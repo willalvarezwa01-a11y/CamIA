@@ -6,11 +6,23 @@
     color-scheme: dark;
   }
 
-  body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  html,
+  body,
+  #root {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
     background-color: #0a0a0c;
     color: #f4f4f5;
-    margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   h1, h2, h3, .font-display {
@@ -20,6 +32,44 @@
   .font-mono-tech {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Safe-area helpers for notched phones, foldables, and edge-to-edge Android/iOS */
+@layer utilities {
+  .safe-pt {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-px {
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+  @media (min-width: 640px) {
+    .safe-px {
+      padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+      padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+    }
+  }
+}
+
+/* Compact layout utility for short landscape phones (e.g. 844x390) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .landscape-compact-header {
+    height: 2.75rem;
+  }
+  .landscape-compact-nav {
+    height: 2.75rem;
+  }
+  .landscape-compact-controls {
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+  .landscape-compact-shutter {
+    height: 3.25rem;
+    width: 3.25rem;
   }
 }
 

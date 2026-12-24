@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Download, Loader2, RotateCcw, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Download, Loader2, RotateCcw, Share2, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import {
   buildCssFilterString,
   DEFAULT_ADJUSTMENTS,
@@ -22,6 +22,7 @@ import {
   downloadPhotoBlob,
   exportEditedDataUrl,
   runRealPhotoEnhancement,
+  sharePhotoBlob,
 } from '../utils/imageProcessor.ts';
 
 interface DarkroomEditorModalProps {
@@ -50,8 +51,22 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saveToast, setSaveToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const saveToastTimerRef = useRef<number | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSummary, setAiSummary] = useState<string | undefined>(undefined);
+
+  const showSaveToast = (ok: boolean, text: string) => {
+    setSaveToast({ ok, text });
+    if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+    saveToastTimerRef.current = window.setTimeout(() => setSaveToast(null), 3200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!photo) return;
@@ -140,10 +155,21 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
   const handleDownload = async () => {
     const saved = await handleSave();
     const target = saved ?? photo;
-    await downloadPhotoBlob(
+    const res = await downloadPhotoBlob(
       target.processedDataUrl,
       `optica-dual-${target.width}x${target.height}-${target.id.slice(0, 6)}.jpg`
     );
+    showSaveToast(res.ok, res.message);
+  };
+
+  const handleShare = async () => {
+    const saved = await handleSave();
+    const target = saved ?? photo;
+    const res = await sharePhotoBlob(
+      target.processedDataUrl,
+      `optica-dual-${target.width}x${target.height}-${target.id.slice(0, 6)}.jpg`
+    );
+    showSaveToast(res.ok, res.message);
   };
 
   const runEnhance = async (styleId: EnhanceStyleId, useCloud: boolean) => {
@@ -244,48 +270,59 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-[#09090B] text-zinc-100 lg:flex-row"
+      className="fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden bg-[#09090B] text-zinc-100 safe-pt safe-pb safe-px landscape:flex-row lg:flex-row"
       role="dialog"
       aria-modal="true"
       aria-labelledby="darkroom-title"
     >
       {/* Real Before / After Comparison Viewport */}
-      <div className="relative flex flex-1 flex-col bg-black">
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0A0A0C] px-4 py-3">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-black">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0A0A0C] px-3 py-2 sm:px-4 sm:py-2.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 id="darkroom-title" className="font-display text-base font-semibold text-white truncate">
+            <div className="flex items-center gap-1.5">
+              <h2 id="darkroom-title" className="font-display text-sm font-semibold text-white truncate sm:text-base">
                 Editor de foto
               </h2>
               {enhancedUrl && (
-                <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                  Mejorada
+                <span className="shrink-0 rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                  IA
                 </span>
               )}
             </div>
-            <p className="font-mono-tech text-[11px] text-zinc-400 truncate">
-              {formatMegapixels(displayW, displayH)} ({displayW}×{displayH}) ·{' '}
-              {formatBytes(displayBytes)} · {photo.sourceLabel}
+            <p className="font-mono-tech text-[10px] text-zinc-400 truncate sm:text-[11px]">
+              {formatMegapixels(displayW, displayH)} · {displayW}×{displayH} ·{' '}
+              {formatBytes(displayBytes)}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={isSaving || isEnhancing}
+              aria-label="Compartir foto"
+              title="Compartir o guardar en galería"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-white/15 bg-white/5 text-zinc-200 transition-colors hover:bg-white/10 disabled:opacity-60"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={handleDownload}
               disabled={isSaving || isEnhancing}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 whitespace-nowrap"
+              data-testid="editor-download-button"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 whitespace-nowrap"
             >
               {isSaving ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <Download className="h-4 w-4" aria-hidden="true" />
               )}
-              <span>Descargar</span>
+              <span>Guardar</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-white/15 bg-white/5 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-white/15 bg-white/5 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Cerrar editor de foto"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -293,13 +330,13 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
           </div>
         </div>
 
-        <div className="relative flex flex-1 items-center justify-center overflow-hidden p-3">
-          <div className="relative max-h-full max-w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black">
             {/* Untouched Raw Original (right side) */}
             <img
               src={photo.rawDataUrl}
               alt="Captura original sin mejoras"
-              className="block max-h-[48vh] w-auto object-contain lg:max-h-[76vh]"
+              className="block h-full w-full object-contain"
             />
             {/* Real Enhanced Image + Instant GPU Sliders (left side) */}
             <img
@@ -329,12 +366,26 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
                 style={{ left: `${splitPercent}%` }}
               />
             )}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-between text-[11px] font-medium text-white">
+            <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex justify-between text-[10px] font-medium text-white sm:text-[11px]">
               <span className="rounded bg-black/75 px-2 py-0.5 text-amber-300">
                 {enhancedUrl ? 'Mejorada IA' : 'Editada'}
               </span>
               <span className="rounded bg-black/75 px-2 py-0.5">Original</span>
             </div>
+            {saveToast && (
+              <div
+                role="status"
+                data-testid="editor-save-toast"
+                className={`pointer-events-none absolute left-1/2 top-2.5 z-20 flex max-w-[92%] -translate-x-1/2 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium shadow-xl ${
+                  saveToast.ok
+                    ? 'border-emerald-400/45 bg-black/90 text-emerald-300'
+                    : 'border-rose-400/45 bg-black/90 text-rose-300'
+                }`}
+              >
+                {saveToast.ok && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                <span className="truncate">{saveToast.text}</span>
+              </div>
+            )}
             {isEnhancing && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55">
                 <Loader2 className="h-7 w-7 animate-spin text-amber-400" aria-hidden="true" />
@@ -346,8 +397,8 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 border-t border-white/10 bg-[#0D0D10] px-4 py-2.5">
-          <label htmlFor="before-after-slider" className="text-xs font-medium text-zinc-400 whitespace-nowrap">
+        <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[#0D0D10] px-3 py-2 sm:gap-3 sm:px-4">
+          <label htmlFor="before-after-slider" className="text-[11px] font-medium text-zinc-400 whitespace-nowrap sm:text-xs">
             Antes / Después
           </label>
           <input
@@ -359,12 +410,14 @@ export const DarkroomEditorModal: React.FC<DarkroomEditorModalProps> = ({
             onChange={(e) => setSplitPercent(Number(e.target.value))}
             className="pro-slider flex-1"
           />
-          <span className="font-mono-tech w-10 text-right text-xs text-zinc-300">{splitPercent}%</span>
+          <span className="font-mono-tech w-9 text-right text-[11px] text-zinc-300 sm:w-10 sm:text-xs">
+            {splitPercent}%
+          </span>
         </div>
       </div>
 
       {/* Controls Sidebar */}
-      <aside className="flex max-h-[46vh] w-full flex-col overflow-y-auto border-t border-white/10 bg-[#121216] p-4 lg:max-h-none lg:w-[390px] lg:border-l lg:border-t-0 lg:p-5">
+      <aside className="flex min-h-0 max-h-[44dvh] w-full shrink-0 flex-col overflow-y-auto border-t border-white/10 bg-[#121216] p-3.5 landscape:h-full landscape:max-h-none landscape:w-[300px] landscape:border-l landscape:border-t-0 sm:p-4 lg:h-full lg:max-h-none lg:w-[380px] lg:border-l lg:border-t-0 lg:p-5">
         {/* Primary Real AI Enhancement Card */}
         <div className="rounded-xl border border-amber-400/35 bg-amber-500/[0.06] p-3.5">
           <div className="flex items-center justify-between gap-2">

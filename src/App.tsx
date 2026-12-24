@@ -1017,15 +1017,15 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#0A0A0C] text-[#F4F4F5]">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0A0A0C] px-4 sm:px-6">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#0A0A0C] text-[#F4F4F5]">
+      <header className="landscape-compact-header safe-pt safe-px flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0A0A0C] px-3 sm:gap-4 sm:px-6">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             setActiveTab('camera');
           }}
-          className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+          className="font-display shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-white sm:text-lg"
         >
           Óptica Dual
         </a>
@@ -1106,10 +1106,10 @@ export default function App() {
         </div>
       )}
 
-      <main className="relative flex flex-1 flex-col overflow-hidden">
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === 'camera' && (
-          <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
-            <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               {dual.roomCode && dual.role === 'camera' && (
                 <div className="flex items-center justify-between border-b border-white/10 bg-[#141418] px-4 py-2 text-xs">
                   <div className="flex items-center gap-2 text-zinc-200">
@@ -1151,10 +1151,10 @@ export default function App() {
                 viewfinderRef={viewfinderRef}
               />
 
-              <div className="shrink-0 border-t border-white/10 bg-[#0E0E12] px-4 pb-3 pt-2">
+              <div className="landscape-compact-controls shrink-0 border-t border-white/10 bg-[#0E0E12] px-3 pb-2.5 pt-2 sm:px-4">
                 {/* Real Camera Shooting Mode Selector (Foto / Retrato / Nocturno — all work on LIVE camera!) */}
                 <div
-                  className="mx-auto mb-2.5 flex max-w-xs items-center justify-center gap-1 rounded-xl bg-black/50 p-1"
+                  className="mx-auto mb-2 flex max-w-xs items-center justify-center gap-1 rounded-xl bg-black/50 p-1"
                   role="tablist"
                   aria-label="Modo de cámara"
                 >
@@ -1183,57 +1183,59 @@ export default function App() {
                   ))}
                 </div>
 
-                <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (photos[0]) {
-                        setEditingPhotoId(photos[0].id);
-                      } else {
-                        setActiveTab('gallery');
-                      }
-                    }}
-                    className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#18181D] text-zinc-400 transition-colors hover:border-amber-400"
-                    aria-label="Abrir última fotografía en el editor"
-                  >
-                    {photos[0] ? (
-                      <>
-                        <img
-                          src={photos[0].thumbDataUrl || photos[0].processedDataUrl}
-                          alt="Última foto"
-                          className="h-full w-full object-cover"
-                        />
-                        {photos[0].enhanceStatus === 'enhancing' && (
-                          <span className="absolute inset-0 flex items-center justify-center bg-black/50">
-                            <Loader2 className="h-4 w-4 animate-spin text-amber-400" aria-hidden="true" />
-                          </span>
-                        )}
-                        {photos[0].enhanceStatus === 'done' && (
-                          <span className="absolute right-0.5 top-0.5 rounded bg-amber-500 px-1 text-[8px] font-bold text-zinc-950">
-                            IA
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <ImageIcon className="h-5 w-5" aria-hidden="true" />
-                    )}
-                  </button>
+                <div className="mx-auto grid max-w-xl grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
+                  <div className="flex items-center justify-start gap-1.5 sm:gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (photos[0]) {
+                          setEditingPhotoId(photos[0].id);
+                        } else {
+                          setActiveTab('gallery');
+                        }
+                      }}
+                      className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#18181D] text-zinc-400 transition-colors hover:border-amber-400 sm:h-12 sm:w-12"
+                      aria-label="Abrir última fotografía en el editor"
+                    >
+                      {photos[0] ? (
+                        <>
+                          <img
+                            src={photos[0].thumbDataUrl || photos[0].processedDataUrl}
+                            alt="Última foto"
+                            className="h-full w-full object-cover"
+                          />
+                          {photos[0].enhanceStatus === 'enhancing' && (
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/50">
+                              <Loader2 className="h-4 w-4 animate-spin text-amber-400" aria-hidden="true" />
+                            </span>
+                          )}
+                          {photos[0].enhanceStatus === 'done' && (
+                            <span className="absolute right-0.5 top-0.5 rounded bg-amber-500 px-1 text-[8px] font-bold text-zinc-950">
+                              IA
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next =
-                        TIMER_OPTIONS[
-                          (TIMER_OPTIONS.indexOf(settings.timerSeconds) + 1) % TIMER_OPTIONS.length
-                        ];
-                      updateSettings({ timerSeconds: next });
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-zinc-200 hover:bg-white/10"
-                    aria-label={`Temporizador (${settings.timerSeconds} segundos)`}
-                  >
-                    <Timer className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                    <span className="font-mono-tech">{settings.timerSeconds}s</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next =
+                          TIMER_OPTIONS[
+                            (TIMER_OPTIONS.indexOf(settings.timerSeconds) + 1) % TIMER_OPTIONS.length
+                          ];
+                        updateSettings({ timerSeconds: next });
+                      }}
+                      className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/10 sm:min-h-[44px] sm:px-3"
+                      aria-label={`Temporizador (${settings.timerSeconds} segundos)`}
+                    >
+                      <Timer className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                      <span className="font-mono-tech">{settings.timerSeconds}s</span>
+                    </button>
+                  </div>
 
                   <button
                     type="button"
@@ -1241,12 +1243,12 @@ export default function App() {
                     disabled={isCapturing || countdownSeconds !== null}
                     data-testid="camera-shutter-button"
                     aria-label="Tomar fotografía"
-                    className="group relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-white bg-transparent p-1 transition-transform active:scale-95 disabled:opacity-50"
+                    className="landscape-compact-shutter group relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-white bg-transparent p-1 transition-transform active:scale-95 disabled:opacity-50"
                   >
                     <span className="h-full w-full rounded-full bg-white transition-colors group-hover:bg-amber-400" />
                   </button>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -1255,7 +1257,7 @@ export default function App() {
                             settings.facingMode === 'environment' ? 'user' : 'environment',
                         })
                       }
-                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10"
+                      className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10 sm:min-h-[44px] sm:min-w-[44px]"
                       aria-label="Cambiar cámara frontal o trasera"
                     >
                       <FlipHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -1264,7 +1266,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setMobileProSheetOpen((v) => !v)}
-                      className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition-colors lg:hidden ${
+                      className={`flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition-colors sm:min-h-[44px] sm:min-w-[44px] lg:hidden ${
                         mobileProSheetOpen
                           ? 'border-amber-400 bg-amber-500/20 text-amber-300'
                           : 'border-white/10 bg-white/5 text-zinc-200'
@@ -1297,8 +1299,8 @@ export default function App() {
             </aside>
 
             {mobileProSheetOpen && (
-              <div className="fixed inset-x-0 bottom-14 z-40 max-h-[62vh] overflow-y-auto rounded-t-3xl border-t border-white/15 bg-[#141418] p-5 shadow-2xl lg:hidden">
-                <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700" />
+              <div className="safe-pb fixed inset-x-0 bottom-14 z-40 max-h-[68dvh] overflow-y-auto rounded-t-3xl border-t border-white/15 bg-[#141418] p-4 shadow-2xl sm:p-5 lg:hidden">
+                <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-zinc-700" />
                 {renderProControlsContent()}
                 <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 sm:hidden">
                   <PWAInstallButton />
@@ -1359,7 +1361,7 @@ export default function App() {
       </main>
 
       <nav
-        className="grid h-14 shrink-0 grid-cols-3 border-t border-white/10 bg-[#0A0A0C] md:hidden"
+        className="landscape-compact-nav safe-pb safe-px grid h-14 shrink-0 grid-cols-3 border-t border-white/10 bg-[#0A0A0C] md:hidden"
         aria-label="Navegación móvil"
       >
         <button
