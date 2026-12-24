@@ -1,0 +1,6 @@
+{
+  "name": "Óptica Dual",
+  "description": "Cámara profesional PWA potenciada con IA y control remoto en vivo desde un segundo teléfono.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,15 @@
+{
+  "appId": "com.opticadual.camera",
+  "appName": "Óptica Dual",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ais-pre-naxrhomtk6zpgo3abt6nkm-800205625901.us-west2.run.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
